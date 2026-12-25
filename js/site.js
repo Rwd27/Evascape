@@ -19,8 +19,8 @@
     gsap.registerPlugin(ScrollTrigger);
     ScrollTrigger.config({ ignoreMobileResize: true });
     if (window.Lenis && matchMedia('(hover:hover) and (pointer:fine)').matches) {
-      // wheelMultiplier is the scroll speed: 1 is normal, .7 is 70%. Phones keep their own touch scrolling.
-      lenis = new Lenis({ lerp: .11, wheelMultiplier: .7, anchors: { offset: -80 } });
+      // wheelMultiplier is the scroll speed: 1 is normal, .8 is 80%. lerp is the glide: higher is more direct. Phones keep their own touch scrolling.
+      lenis = new Lenis({ lerp: .14, wheelMultiplier: .8, anchors: { offset: -80 } });
       lenis.on('scroll', ScrollTrigger.update);
       gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
     }
@@ -95,6 +95,9 @@
   }
   const hc = $('.hero canvas'); if (hc && !calm) water(hc, $('.hero .scene img'), 'img/pond-mask.png');
 
+  /* on the other pages, fetch the home picture quietly so it is ready before anyone goes there */
+  if (!$('.hero')) addEventListener('load', () => setTimeout(() => { const i = new Image(); i.sizes = 'max(100vw, 150vh)'; i.srcset = 'img/pond-960.webp 960w, img/pond-1600.webp 1600w, img/pond-2400.webp 2400w'; }, 800));
+
   /* opening sequence, once per visit */
   const heroIn = (d = 0) => { if (!motion || !$('.hero')) return;
     gsap.from(split($('.hero h1')), { yPercent: 115, duration: 1.2, stagger: .11, ease: 'power4.out', delay: d });
@@ -119,14 +122,16 @@
       ['pointerdown', 'keydown', 'wheel'].forEach(e => addEventListener(e, () => tl.timeScale(3.5), { once: true, passive: true }));
       heroIn(3.35);
     }
-  } else heroIn(.15);
+  } // coming back to the home page: the hero is simply there, so nothing jumps after it has been seen
 
   /* ---------- scroll choreography ---------- */
   if (motion) {
-    $$('[data-rise]').forEach(el => gsap.from(split(el), { yPercent: 115, duration: 1.1, stagger: .045, ease: 'power4.out', scrollTrigger: { trigger: el, start: 'top 86%' } }));
-    $$('[data-fade]').forEach(el => gsap.from(el, { opacity: 0, y: 28, duration: 1, ease: 'power3.out', clearProps: 'transform', scrollTrigger: { trigger: el, start: 'top 90%' } }));
+    // what is already on screen when a page opens stays still; only things further down animate in
+    const below = el => el.getBoundingClientRect().top + scrollY > innerHeight * .86;
+    $$('[data-rise]').filter(below).forEach(el => gsap.from(split(el), { yPercent: 115, duration: 1.1, stagger: .045, ease: 'power4.out', scrollTrigger: { trigger: el, start: 'top 86%' } }));
+    $$('[data-fade]').filter(below).forEach(el => gsap.from(el, { opacity: 0, y: 28, duration: 1, ease: 'power3.out', clearProps: 'transform', scrollTrigger: { trigger: el, start: 'top 90%' } }));
     const from = { up: 'inset(100% 0% 0% 0%)', left: 'inset(0% 100% 0% 0%)', right: 'inset(0% 0% 0% 100%)', lens: 'circle(0% at 50% 50%)' };
-    $$('[data-win]').forEach(el => { const k = el.dataset.win || 'up', im = $('img', el);
+    $$('[data-win]').filter(below).forEach(el => { const k = el.dataset.win || 'up', im = $('img', el);
       gsap.fromTo(el, { clipPath: from[k] }, { clipPath: k === 'lens' ? 'circle(75% at 50% 50%)' : 'inset(0% 0% 0% 0%)', duration: 1.5, ease: 'power4.inOut', clearProps: 'clipPath', scrollTrigger: { trigger: el, start: 'top 84%' } });
       if (im) gsap.from(im, { scale: 1.3, duration: 1.9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 84%' } }); });
     $$('.par img').forEach(im => gsap.fromTo(im, { yPercent: -6 }, { yPercent: 6, ease: 'none', scrollTrigger: { trigger: im.parentElement, scrub: true } }));
