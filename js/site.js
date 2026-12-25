@@ -9,6 +9,9 @@
   const WA = '918113920104';
   const waLink = t => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`;
   root.classList.add(motion ? 'run' : 'still');
+  /* The garden gallery moves with the page on computers. On phones and tablets it is a plain finger swipe. */
+  const DESK = '(min-width:901px) and (hover:hover)';
+  if (motion) { root.classList.add('swipe'); gsap.matchMedia().add(DESK + ' and (min-height:480px)', () => { root.classList.remove('swipe'); return () => root.classList.add('swipe'); }); }
 
   /* smooth scroll */
   let lenis = null;
@@ -77,7 +80,7 @@
     const drops = new Float32Array(N * 3).fill(-99); let di = 0, crop = [1, 1, 0, 0], on = false, raf = 0, t0 = performance.now(), nextRain = .4, lastP = 0;
     const now = () => (performance.now() - t0) / 1000;
     const drop = (x, y) => { drops.set([x, y, now()], di * 3); di = (di + 1) % N; };
-    const size = () => { const r = canvas.parentElement.getBoundingClientRect(), w = canvas.offsetWidth, h = canvas.offsetHeight, k = Math.min(devicePixelRatio, 1.5); canvas.width = w * k; canvas.height = h * k; gl.viewport(0, 0, canvas.width, canvas.height);
+    const size = () => { const r = canvas.parentElement.getBoundingClientRect(), w = canvas.offsetWidth, h = canvas.offsetHeight, k = Math.min(devicePixelRatio, 1.5); const cw = Math.round(w * k), ch = Math.round(h * k); if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; } gl.viewport(0, 0, canvas.width, canvas.height);
       const ia = 1.5, ca = w / h, [px, py] = getComputedStyle(canvas).objectPosition.split(' ').map(s => parseFloat(s) / 100); const sx = Math.min(1, ca / ia), sy = Math.min(1, ia / ca); crop = [sx, sy, (1 - sx) * px, (1 - sy) * py]; };
     const frame = () => { raf = on ? requestAnimationFrame(frame) : 0; const T = now();
       if (T > nextRain) { nextRain = T + .25 + Math.random() * .7; drop(crop[2] + Math.random() * crop[0], .66 + Math.random() * .34); }
@@ -136,7 +139,7 @@
   const rain = $('.rain');
   if (rain && motion) {
     const cv = $('canvas', rain), cx = cv.getContext('2d'), S = { wet: 1 }; let W, H, D = [], live = false, id = 0;
-    const size = () => { const k = Math.min(devicePixelRatio, 1.5); W = cv.offsetWidth; H = cv.offsetHeight; cv.width = W * k; cv.height = H * k; cx.setTransform(k, 0, 0, k, 0, 0); D = Array.from({ length: Math.round(W * .2) + 60 }, () => ({ x: Math.random() * W * 1.1, y: Math.random() * H, z: .35 + Math.random() * .65, q: Math.random() })); };
+    const size = () => { const k = Math.min(devicePixelRatio, 1.5); if (W === cv.offsetWidth && H === cv.offsetHeight) return; W = cv.offsetWidth; H = cv.offsetHeight; cv.width = W * k; cv.height = H * k; cx.setTransform(k, 0, 0, k, 0, 0); D = Array.from({ length: Math.round(W * .2) + 60 }, () => ({ x: Math.random() * W * 1.1, y: Math.random() * H, z: .35 + Math.random() * .65, q: Math.random() })); };
     const draw = () => { id = live ? requestAnimationFrame(draw) : 0; cx.clearRect(0, 0, W, H); cx.lineWidth = 1; cx.strokeStyle = '#b9d3dc';
       for (const d of D) { d.y += 21 * d.z; d.x -= 2.2 * d.z; if (d.y > H) { d.y = -40; d.x = Math.random() * W * 1.1; } if (d.q > S.wet) continue; cx.globalAlpha = .13 + d.z * .32; cx.beginPath(); cx.moveTo(d.x, d.y); cx.lineTo(d.x + 5 * d.z, d.y - 46 * d.z); cx.stroke(); } };
     size(); addEventListener('resize', size);
@@ -167,23 +170,22 @@
   /* garden backdrop follows the project in view */
   const bgs = $$('.reel .bg img');
   const backdrop = p => { const lis = $$('.track li'), x = innerWidth * (.25 + .5 * p); let k = 0, d = 1e9; lis.forEach((li, i) => { const r = li.getBoundingClientRect(), q = Math.abs(r.left + r.width / 2 - x); if (q < d) { d = q; k = i; } }); bgs.forEach((m, i) => { m.loading = 'eager'; m.classList.toggle('on', i === k); }); };
-  if (bgs.length) $('.track').addEventListener('scroll', e => { const t = e.currentTarget; backdrop(t.scrollLeft / Math.max(1, t.scrollWidth - t.clientWidth)); }, { passive: true });
+  if (bgs.length) $('.track').addEventListener('scroll', e => { if (root.classList.contains('swipe')) return; const t = e.currentTarget; backdrop(t.scrollLeft / Math.max(1, t.scrollWidth - t.clientWidth)); }, { passive: true });
 
-  /* work reel: scrolling the page moves it sideways at every size; arrows and a sideways swipe step through it */
+  /* work reel: on a computer, scrolling the page moves it sideways. On phones and tablets it is a plain finger swipe. Arrows work on both. */
   const reel = $('.reel');
   if (reel) {
     const tr = $('.track', reel), lis = $$('li', tr); let step = d => tr.scrollBy({ left: d * lis[0].offsetWidth, behavior: calm ? 'auto' : 'smooth' });
     $('.pv', reel).addEventListener('click', () => step(-1)); $('.nx', reel).addEventListener('click', () => step(1));
-    if (motion) gsap.matchMedia().add('(min-height:480px)', () => {
+    if (motion) gsap.matchMedia().add(DESK + ' and (min-height:480px)', () => {
       const native = step; reel.classList.add('pinned'); tr.scrollLeft = 0;
       const dist = () => Math.max(1, tr.scrollWidth - innerWidth), pad = () => lis[0].offsetLeft;
       const tw = gsap.to(tr, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: reel, start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .5, invalidateOnRefresh: true, onUpdate: t => backdrop(t.progress) } });
       const to = (li, fast) => { const st = tw.scrollTrigger, y = st.start + Math.min(dist(), Math.max(0, li.offsetLeft - pad())); if (lenis) lenis.scrollTo(y, fast ? { immediate: true } : { duration: .9 }); else scrollTo({ top: y, behavior: fast ? 'auto' : 'smooth' }); };
       step = d => { const x = tw.scrollTrigger.progress * dist() + pad(), tol = 24; const t = d > 0 ? lis.find(l => l.offsetLeft > x + tol) : [...lis].reverse().find(l => l.offsetLeft < x - tol); to(t || lis[d > 0 ? lis.length - 1 : 0]); };
       const foc = e => { const li = e.target.closest('li'); if (li && e.target.matches(':focus-visible')) to(li, true); };
-      let sx = 0, sy = 0; const ts = e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, te = e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) step(dx < 0 ? 1 : -1); };
-      tr.addEventListener('focusin', foc); tr.addEventListener('touchstart', ts, { passive: true }); tr.addEventListener('touchend', te, { passive: true });
-      return () => { step = native; reel.classList.remove('pinned'); tr.removeEventListener('focusin', foc); tr.removeEventListener('touchstart', ts); tr.removeEventListener('touchend', te); };
+      tr.addEventListener('focusin', foc);
+      return () => { step = native; reel.classList.remove('pinned'); tr.removeEventListener('focusin', foc); };
     });
   }
 
